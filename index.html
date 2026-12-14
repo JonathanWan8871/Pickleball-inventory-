@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Pickleball Inventory</title>
+<title>Sales and Inventory Tracker</title>
 <style>
   :root {
     --bg: #f5f7f4; --card: #fff; --ink: #1d2a22; --muted: #66736b; --line: #e2e7e3;
@@ -18,6 +18,7 @@
     font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   header { background: var(--brand); color: var(--brand-ink); padding: 14px 18px 0; position: sticky; top: 0; z-index: 5; }
   header h1 { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: .2px; white-space: nowrap; }
+  header .t-short { display: none; }
   .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
   #brandSel { width: auto; max-width: 52vw; padding: 7px 30px 7px 12px; background-color: rgba(255,255,255,.14); color: #fff;
     border: 1px solid rgba(255,255,255,.4); border-radius: 999px; font-weight: 600; cursor: pointer; }
@@ -109,7 +110,9 @@
     main { padding: 12px; }
     header { padding: 12px 12px 0; }
     header h1 { font-size: 16px; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-    #brandSel { max-width: 40vw; flex-shrink: 1; min-width: 0; font-size: 14px; }
+    header .ico, header .t-full { display: none; }
+    header .t-short { display: inline; }
+    #brandSel { max-width: 46vw; flex-shrink: 1; min-width: 0; font-size: 14px; }
     #lockBtn { padding: 5px 8px; flex-shrink: 0; }
     .topbar { gap: 8px; }
     .hide-sm { display: none; }
@@ -129,7 +132,7 @@
 <div class="loading" id="loading"></div>
 <header>
   <div class="topbar">
-    <h1>🏓 Pickleball Inventory</h1>
+    <h1><span class="ico">📦 </span><span class="t-full">Sales and Inventory Tracker</span><span class="t-short">Sales &amp; Inventory</span></h1>
     <div class="top-right">
       <select id="brandSel" aria-label="Brand" title="Switch brand"></select>
       <button type="button" id="lockBtn" title="Lock this device">🔒</button>
@@ -285,8 +288,8 @@
 <!-- Passcode screen -->
 <div id="lockScreen" role="dialog" aria-modal="true" aria-labelledby="lockTitle">
   <form class="modal" id="lockForm" autocomplete="off">
-    <div class="logo">🏓</div>
-    <h3 id="lockTitle">Pickleball Inventory</h3>
+    <div class="logo">📦</div>
+    <h3 id="lockTitle">Sales and Inventory Tracker</h3>
     <div class="muted small">Enter the passcode. This device will remember it.</div>
     <input id="lockApi" type="url" inputmode="url" autocomplete="off" placeholder="App link (…/exec)" aria-label="App link" style="display:none">
     <input id="lockPin" type="password" autocomplete="current-password" placeholder="Passcode" aria-label="Passcode">
@@ -739,3 +742,11 @@
 </script>
 </body>
 </html>
+
+
+  
+
+
+    
+ 
+  
