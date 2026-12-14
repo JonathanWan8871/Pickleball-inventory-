@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Pickleball Inventory</title>
+<style>
+  :root {
+    --bg: #f5f7f4; --card: #fff; --ink: #1d2a22; --muted: #66736b; --line: #e2e7e3;
+    --brand: #1f7a4d; --brand-ink: #fff; --brand-soft: #e6f3ec;
+    --in: #1f7a4d; --out: #b4532a; --warn: #b7791f; --warn-soft: #fdf3e1; --danger: #c0392b;
+    --radius: 12px; --shadow: 0 1px 2px rgba(0,0,0,.05), 0 2px 8px rgba(0,0,0,.04);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { background: var(--brand); color: var(--brand-ink); padding: 14px 18px 0; position: sticky; top: 0; z-index: 5; }
+  header h1 { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: .2px; white-space: nowrap; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+  #brandSel { width: auto; max-width: 52vw; padding: 7px 30px 7px 12px; background-color: rgba(255,255,255,.14); color: #fff;
+    border: 1px solid rgba(255,255,255,.4); border-radius: 999px; font-weight: 600; cursor: pointer; }
+  #brandSel option { color: #1d2a22; background: #fff; }
+  .tag.brand { background: #e9eefa; color: #34508a; }
+  .brand-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 2px; border-bottom: 1px solid var(--line); }
+  .brand-row:last-child { border-bottom: 0; }
+  #brandForm input { max-width: 280px; }
+  .top-right { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  #lockBtn { background: none; border: 1px solid rgba(255,255,255,.4); color: #fff; border-radius: 999px; padding: 6px 10px; font-size: 13px; }
+  #lockScreen { position: fixed; inset: 0; background: var(--bg); z-index: 50; display: none; align-items: center; justify-content: center; padding: 20px; }
+  #lockScreen.show { display: flex; }
+  #lockScreen .modal { box-shadow: var(--shadow); border: 1px solid var(--line); text-align: center; }
+  #lockScreen .logo { font-size: 40px; line-height: 1; margin-bottom: 8px; }
+  #lockScreen input { text-align: center; font-size: 18px; letter-spacing: 2px; margin-top: 14px; }
+  #lockScreen button { width: 100%; margin-top: 12px; padding: 11px; }
+  #lockMsg { min-height: 20px; margin-top: 10px; color: var(--danger); font-size: 13.5px; }
+  nav { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+  nav button { flex: 0 0 auto; background: none; border: 0; color: rgba(255,255,255,.78); font: inherit; font-weight: 550;
+    padding: 9px 14px 11px; border-radius: 10px 10px 0 0; cursor: pointer; }
+  nav button.active { background: var(--bg); color: var(--ink); }
+  main { max-width: 980px; margin: 0 auto; padding: 18px; }
+  section { display: none; } section.active { display: block; }
+  h2 { font-size: 17px; margin: 0 0 12px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; margin-bottom: 16px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; box-shadow: var(--shadow); }
+  .stat .label { color: var(--muted); font-size: 12.5px; }
+  .stat .value { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .stat .sub { color: var(--muted); font-size: 12px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .4px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr:last-child td { border-bottom: 0; }
+  .onhand { font-weight: 700; font-size: 16px; }
+  .low td { background: var(--warn-soft); }
+  .tag { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: #eef1ef; color: var(--muted); white-space: nowrap; }
+  .tag.low { background: #fbe3bf; color: #8a5a12; }
+  .tag.IN { background: var(--brand-soft); color: var(--in); }
+  .tag.OUT { background: #fbe9e1; color: var(--out); }
+  .muted { color: var(--muted); } .small { font-size: 12.5px; }
+  .row-actions { display: flex; gap: 6px; justify-content: flex-end; }
+  button, .btn { font: inherit; border-radius: 9px; border: 1px solid var(--line); background: #fff; color: var(--ink);
+    padding: 8px 14px; cursor: pointer; font-weight: 550; }
+  button:hover { border-color: #c9d1cb; }
+  button.primary { background: var(--brand); color: #fff; border-color: var(--brand); }
+  button.primary:hover { filter: brightness(1.06); }
+  button.out { background: var(--out); border-color: var(--out); color: #fff; }
+  button.sm { padding: 4px 10px; font-size: 13px; }
+  button.link { border: 0; background: none; color: var(--brand); padding: 4px 2px; text-decoration: underline; }
+  button.danger { color: var(--danger); }
+  button:disabled { opacity: .55; cursor: default; }
+  form .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 14px; }
+  label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+  label .opt { font-weight: 400; color: var(--muted); }
+  input, select, textarea { width: 100%; font: inherit; padding: 9px 10px; border: 1px solid #cfd7d1; border-radius: 9px; background: #fff; color: var(--ink); }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand-soft); border-color: var(--brand); }
+  textarea { min-height: 60px; resize: vertical; }
+  .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+  .seg button { border-radius: 999px; padding: 7px 14px; }
+  .seg button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .hint { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+  .avail { font-weight: 650; }
+  .actions { display: flex; gap: 10px; align-items: center; margin-top: 16px; flex-wrap: wrap; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; background: var(--brand-soft); color: var(--in); border-radius: 999px; padding: 5px 6px 5px 12px; font-weight: 550; }
+  .chip button { border: 0; background: none; padding: 0 6px; color: inherit; font-size: 16px; line-height: 1; }
+  .filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 12px; }
+  .scroll { overflow-x: auto; }
+  .empty { text-align: center; padding: 28px 10px; color: var(--muted); }
+  /* modal */
+  .overlay { position: fixed; inset: 0; background: rgba(20,30,25,.45); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 20; }
+  .overlay.show { display: flex; }
+  .modal { background: #fff; border-radius: 16px; width: 100%; max-width: 420px; padding: 20px; box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+  .modal h3 { margin: 0 0 4px; font-size: 17px; }
+  .modal .field { margin-top: 12px; }
+  .modal .actions { justify-content: flex-end; }
+  /* toast */
+  #toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%) translateY(20px); background: var(--ink); color: #fff;
+    padding: 11px 16px; border-radius: 10px; opacity: 0; transition: .2s; pointer-events: none; max-width: 92vw; z-index: 30; }
+  #toast.show { opacity: 1; transform: translateX(-50%); }
+  #toast.err { background: var(--danger); }
+  .loading { position: fixed; top: 0; left: 0; height: 3px; width: 100%; background: linear-gradient(90deg, transparent, #9be3bd, transparent);
+    background-size: 50% 100%; animation: load 1s linear infinite; display: none; z-index: 40; }
+  .loading.show { display: block; }
+  @keyframes load { from { background-position: -50% 0; } to { background-position: 150% 0; } }
+  /* mobile: inventory as cards */
+  @media (max-width: 640px) {
+    main { padding: 12px; }
+    header { padding: 12px 12px 0; }
+    header h1 { font-size: 16px; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    #brandSel { max-width: 40vw; flex-shrink: 1; min-width: 0; font-size: 14px; }
+    #lockBtn { padding: 5px 8px; flex-shrink: 0; }
+    .topbar { gap: 8px; }
+    .hide-sm { display: none; }
+    #invTable thead { display: none; }
+    #invTable tr { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 10px 4px; border-bottom: 1px solid var(--line); }
+    #invTable td { border: 0; padding: 0; }
+    #invTable td.name { grid-column: 1; }
+    #invTable td.onhand-cell { grid-column: 2; grid-row: 1 / span 2; text-align: right; align-self: center; }
+    #invTable td.acts { grid-column: 1 / -1; margin-top: 6px; }
+    #invTable .row-actions { justify-content: flex-start; }
+    #invTable tr.low { background: var(--warn-soft); border-radius: 8px; }
+    #invTable tr.low td { background: none; }
+  }
+</style>
+</head>
+<body>
+<div class="loading" id="loading"></div>
+<header>
+  <div class="topbar">
+    <h1>🏓 Pickleball Inventory</h1>
+    <div class="top-right">
+      <select id="brandSel" aria-label="Brand" title="Switch brand"></select>
+      <button type="button" id="lockBtn" title="Lock this device">🔒</button>
+    </div>
+  </div>
+  <nav id="tabs">
+    <button data-tab="inventory" class="active">Inventory</button>
+    <button data-tab="stockin">Stock In</button>
+    <button data-tab="stockout">Stock Out</button>
+    <button data-tab="history">History</button>
+    <button data-tab="products">Products</button>
+  </nav>
+</header>
+
+<main>
+  <!-- INVENTORY -->
+  <section id="inventory" class="active">
+    <div class="stats" id="stats"></div>
+    <div class="card">
+      <h2>Current stock <span class="muted" id="invBrand" style="font-weight:500"></span></h2>
+      <div class="scroll">
+        <table id="invTable">
+          <thead><tr><th>Product</th><th class="hide-sm">Category</th><th class="num">On hand</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- STOCK IN -->
+  <section id="stockin">
+    <form class="card" id="inForm" autocomplete="off">
+      <h2>Stock in</h2>
+      <div class="grid">
+        <div><label for="inProduct">Product</label><select id="inProduct" required></select>
+          <div class="hint">Currently on hand: <span class="avail" id="inAvail">–</span></div></div>
+        <div><label for="inQty">Quantity</label><input id="inQty" type="number" min="1" step="1" inputmode="numeric" required></div>
+        <div><label for="inDate">Date</label><input id="inDate" type="date" required></div>
+      </div>
+      <div style="margin-top:14px"><label>Type</label><div class="seg" id="inType"></div></div>
+      <div class="grid" style="margin-top:14px">
+        <div><label for="inCost">Cost per unit <span class="opt">(optional)</span></label><input id="inCost" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></div>
+        <div><label for="inNotes">Notes <span class="opt">(optional)</span></label><input id="inNotes" placeholder="Supplier, invoice #, etc."></div>
+      </div>
+      <div class="actions"><button class="primary" type="submit" id="inSubmit">Record stock in</button></div>
+    </form>
+  </section>
+
+  <!-- STOCK OUT -->
+  <section id="stockout">
+    <form class="card" id="outForm" autocomplete="off">
+      <h2>Stock out</h2>
+      <div><label>Type</label><div class="seg" id="outType"></div></div>
+      <div class="grid" style="margin-top:14px">
+        <div><label for="outProduct">Product</label><select id="outProduct" required></select>
+          <div class="hint">Available: <span class="avail" id="outAvail">–</span></div></div>
+        <div><label for="outQty">Quantity</label><input id="outQty" type="number" min="1" step="1" inputmode="numeric" required></div>
+        <div><label for="outDate">Date</label><input id="outDate" type="date" required></div>
+      </div>
+      <div class="grid" id="priceRow" style="margin-top:14px">
+        <div><label for="outPrice">Sold for, per unit</label><input id="outPrice" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></div>
+        <div><label for="outTotal">Sale total</label><input id="outTotal" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00">
+          <div class="hint">Change either one; the other updates.</div></div>
+      </div>
+      <div style="margin-top:14px">
+        <label id="whoLabel">Sold to <span class="opt">(optional)</span></label>
+        <div id="whoBox"></div>
+      </div>
+      <div style="margin-top:14px"><label for="outNotes">Notes <span class="opt">(optional)</span></label><input id="outNotes" placeholder="Event, discount, etc."></div>
+      <div class="actions"><button class="out" type="submit" id="outSubmit">Record sale</button></div>
+    </form>
+  </section>
+
+  <!-- HISTORY -->
+  <section id="history">
+    <div class="card">
+      <h2>History</h2>
+      <div class="filters">
+        <select id="fType"><option value="">All types</option></select>
+        <select id="fProduct"><option value="">All products</option></select>
+        <input id="fFrom" type="date" title="From">
+        <input id="fTo" type="date" title="To">
+        <input id="fText" type="search" placeholder="Search customer / notes">
+      </div>
+      <div class="muted small" id="histSummary"></div>
+      <div class="scroll">
+        <table id="histTable">
+          <thead><tr><th>Date</th><th>Product</th><th>Type</th><th class="num">Qty</th><th class="num">Total</th><th>Who</th><th class="hide-sm">Notes</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- PRODUCTS -->
+  <section id="products">
+    <form class="card" id="prodForm" autocomplete="off">
+      <h2 id="prodTitle">Add a product</h2>
+      <div class="grid">
+        <div><label for="pBrand">Brand</label><select id="pBrand" required></select></div>
+        <div><label for="pSku">SKU / code</label><input id="pSku" required placeholder="e.g. PDL-CARB-16"></div>
+        <div><label for="pName">Name</label><input id="pName" required placeholder="e.g. Carbon Paddle 16mm"></div>
+        <div><label for="pCat">Category <span class="opt">(optional)</span></label><input id="pCat" list="catList" placeholder="Paddles, Balls, Grips…"><datalist id="catList"></datalist></div>
+        <div><label for="pCost">Unit cost</label><input id="pCost" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></div>
+        <div><label for="pPrice">Default selling price</label><input id="pPrice" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00"></div>
+        <div><label for="pReorder">Low-stock alert at</label><input id="pReorder" type="number" min="0" step="1" inputmode="numeric" placeholder="0"></div>
+      </div>
+      <div class="actions">
+        <button class="primary" type="submit" id="pSubmit">Add product</button>
+        <button type="button" id="pCancel" style="display:none">Cancel edit</button>
+      </div>
+    </form>
+    <div class="card">
+      <h2>All products</h2>
+      <div class="scroll">
+        <table id="prodTable">
+          <thead><tr><th>SKU</th><th>Name</th><th class="hide-sm">Category</th><th class="num hide-sm">Cost</th><th class="num">Price</th><th class="num hide-sm">Alert at</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card" id="brandsCard">
+      <h2>Brands</h2>
+      <div class="muted small" style="margin-bottom:6px">Switch brands with the selector at the top. Each product belongs to one brand.</div>
+      <div id="brandList"></div>
+      <form id="brandForm" class="actions" autocomplete="off">
+        <input id="bName" placeholder="New brand name" maxlength="80">
+        <button class="primary" type="submit">Add brand</button>
+      </form>
+    </div>
+  </section>
+</main>
+
+<!-- Customer pop-up -->
+<div class="overlay" id="custModal" role="dialog" aria-modal="true" aria-labelledby="custTitle">
+  <div class="modal">
+    <h3 id="custTitle">Who was it sold to?</h3>
+    <div class="muted small" id="custSub">Optional. Skip if you don't want to record it.</div>
+    <div class="field"><label for="cName">Name <span class="opt">(optional)</span></label>
+      <input id="cName" list="custList" autocomplete="off" placeholder="Customer name"><datalist id="custList"></datalist></div>
+    <div class="field"><label for="cEmail">Email <span class="opt">(optional)</span></label>
+      <input id="cEmail" type="email" autocomplete="off" placeholder="name@example.com"></div>
+    <div class="hint" id="cErr" style="color:var(--danger)"></div>
+    <div class="actions">
+      <button type="button" id="cSkip">Skip</button>
+      <button type="button" class="primary" id="cSave">Save</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<!-- Passcode screen -->
+<div id="lockScreen" role="dialog" aria-modal="true" aria-labelledby="lockTitle">
+  <form class="modal" id="lockForm" autocomplete="off">
+    <div class="logo">🏓</div>
+    <h3 id="lockTitle">Pickleball Inventory</h3>
+    <div class="muted small">Enter the passcode. This device will remember it.</div>
+    <input id="lockApi" type="url" inputmode="url" autocomplete="off" placeholder="App link (…/exec)" aria-label="App link" style="display:none">
+    <input id="lockPin" type="password" autocomplete="current-password" placeholder="Passcode" aria-label="Passcode">
+    <button class="primary" type="submit" id="lockGo">Unlock</button>
+    <div id="lockMsg"></div>
+  </form>
+</div>
+
+<script>
+(function () {
+  // Your Apps Script "Web app" link (ends in /exec). Leave empty when this page is served by Apps Script itself.
+  var API_URL = '';
+
+  var S = { data: null, outType: 'Sale', inType: 'Purchase/Restock', customer: null, pendingSubmit: false, editingKey: null, brand: '' };
+  try { S.brand = localStorage.getItem('pbBrand') || ''; S.pin = localStorage.getItem('pbPin') || ''; S.api = localStorage.getItem('pbApi') || ''; } catch (e) {}
+  var IN_GAS = !!(window.google && google.script && google.script.run);
+  if (API_URL) S.api = API_URL;
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var money = function (n) { var c = (S.data && S.data.currency) || '$'; return n === '' || n == null ? '' : c + Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+  var int = function (n) { return Number(n).toLocaleString(); };
+
+  /* ---------- server calls ---------- */
+  var busy = 0;
+  var AUTH = /^(NO_PASSCODE|NEED_PASSCODE|BAD_PASSCODE|LOCKED): ?/;
+  /**
+   * Every request to the Google Sheet goes through here.
+   * Inside Apps Script it uses google.script.run; on any other website (e.g. GitHub Pages) it calls
+   * the Apps Script data service with fetch. No Google cookies are sent, so signed-in accounts don't matter.
+   */
+  function call(fn, arg, ok, fail) {
+    busy++; $('loading').classList.add('show');
+    function done() { if (--busy <= 0) { busy = 0; $('loading').classList.remove('show'); } }
+    function onOk(res) { done(); ok && ok(res); }
+    function onErr(err) {
+      done();
+      var msg = (err && err.message) || String(err);
+      var m = AUTH.exec(msg);
+      if (m) showLock(m[1] === 'NEED_PASSCODE' ? '' : msg.replace(AUTH, ''), m[1] !== 'LOCKED');
+      else if (err && err.noLink) showLock(msg, false);
+      else if ($('lockScreen').classList.contains('show')) $('lockMsg').textContent = msg;
+      else toast(msg, true);
+      fail && fail(err);
+    }
+    if (IN_GAS) {
+      google.script.run.withSuccessHandler(onOk).withFailureHandler(onErr)[fn](arg, S.pin);
+      return;
+    }
+    if (!S.api) { var e = new Error('Paste your app link to connect to your Google Sheet.'); e.noLink = true; onErr(e); return; }
+    fetch(S.api, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // "simple" request: no CORS preflight
+      body: JSON.stringify({ fn: fn, arg: arg === undefined ? null : arg, pin: S.pin }),
+      credentials: 'omit',
+      redirect: 'follow'
+    }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }).then(function (res) {
+      if (res && res.ok) onOk(res.data); else onErr(new Error((res && res.error) || 'Something went wrong.'));
+    }, function () {
+      onErr(new Error('Can\'t reach your Google Sheet. Check your internet connection. If this keeps happening, check that the Apps Script deployment has "Who has access: Anyone".'));
+    });
+  }
+  function load(data) { S.data = data; renderAll(); }
+
+  /* ---------- toast ---------- */
+  var toastTimer;
+  function toast(msg, isErr) {
+    var t = $('toast'); t.textContent = msg; t.className = 'show' + (isErr ? ' err' : '');
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.className = ''; }, isErr ? 6000 : 3500);
+  }
+
+  /* ---------- tabs ---------- */
+  function showTab(name) {
+    Array.prototype.forEach.call(document.querySelectorAll('nav button'), function (b) { b.classList.toggle('active', b.dataset.tab === name); });
+    Array.prototype.forEach.call(document.querySelectorAll('main > section'), function (s) { s.classList.toggle('active', s.id === name); });
+    window.scrollTo(0, 0);
+  }
+  $('tabs').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) showTab(b.dataset.tab); });
+
+  /* ---------- helpers ---------- */
+  function product(key) { return (S.data.products || []).filter(function (p) { return p.key === key; })[0]; }
+  /** Items (products / transactions) for the selected brand, or all when "All brands". */
+  function vis(list) { return S.brand ? list.filter(function (x) { return x.brand === S.brand; }) : list; }
+  function brandTag(b) { return S.brand ? '' : ' <span class="tag brand">' + esc(b) + '</span>'; }
+  function setBrand(b) {
+    S.brand = b || '';
+    try { localStorage.setItem('pbBrand', S.brand); } catch (e) {}
+    if (S.data) renderAll();
+  }
+  function segment(el, options, current, onPick) {
+    el.innerHTML = options.map(function (o) { return '<button type="button" data-v="' + esc(o) + '" class="' + (o === current ? 'on' : '') + '">' + esc(o) + '</button>'; }).join('');
+    el.onclick = function (e) { var b = e.target.closest('button'); if (!b) return; onPick(b.dataset.v); };
+  }
+  function productOptions(sel, showAvail) {
+    var cur = sel.value;
+    var ps = vis(S.data.products).slice().sort(function (a, b) { return a.brand.localeCompare(b.brand) || a.name.localeCompare(b.name); });
+    sel.innerHTML = '<option value="">Choose a product…</option>' + ps.map(function (p) {
+      return '<option value="' + esc(p.key) + '">' + (S.brand ? '' : esc(p.brand) + ' › ') + esc(p.name) + ' (' + esc(p.sku) + ')' + (showAvail ? ' · ' + p.onHand + ' available' : '') + '</option>';
+    }).join('');
+    if (cur && ps.some(function (p) { return p.key === cur; })) sel.value = cur;
+  }
+
+  /* ---------- render ---------- */
+  function renderAll() {
+    renderBrandSel(); renderStats(); renderInventory(); renderIn(); renderOut(); renderHistory(); renderProducts(); renderCustomerList();
+  }
+
+  function renderBrandSel() {
+    var brands = S.data.brands || [];
+    if (S.brand && brands.indexOf(S.brand) < 0) S.brand = '';
+    if (!S.brand && brands.length === 1) S.brand = brands[0];
+    $('brandSel').innerHTML = (brands.length > 1 ? '<option value="">All brands</option>' : '') +
+      brands.map(function (b) { return '<option value="' + esc(b) + '">' + esc(b) + '</option>'; }).join('');
+    $('brandSel').value = S.brand;
+    $('invBrand').textContent = S.brand ? '· ' + S.brand : '· all brands';
+  }
+  $('brandSel').addEventListener('change', function () { setBrand($('brandSel').value); });
+
+  function renderStats() {
+    var d = S.data.dashboards[S.brand] || S.data.dashboards[''];
+    var monthName = new Date(d.month + '-01T12:00:00').toLocaleString(undefined, { month: 'long' });
+    $('stats').innerHTML = [
+      ['Units in stock', int(d.totalUnits), d.products + ' products'],
+      ['Stock value (cost)', money(d.inventoryValue), money(d.retailValue) + ' at retail'],
+      ['Sales in ' + monthName, money(d.salesThisMonth), d.unitsSoldThisMonth + ' units sold'],
+      ['Consigned / free in ' + monthName, d.consignedThisMonth + ' / ' + d.freebiesThisMonth, 'units'],
+      ['Low stock', d.lowStock, d.lowStock === 1 ? 'product needs reorder' : 'products need reorder']
+    ].map(function (s) { return '<div class="stat"><div class="label">' + esc(s[0]) + '</div><div class="value">' + esc(s[1]) + '</div><div class="sub">' + esc(s[2]) + '</div></div>'; }).join('');
+  }
+
+  function renderInventory() {
+    var tb = $('invTable').tBodies[0];
+    var ps = vis(S.data.products).slice().sort(function (a, b) { return a.brand.localeCompare(b.brand) || (a.category || '').localeCompare(b.category || '') || a.name.localeCompare(b.name); });
+    if (!ps.length) { tb.innerHTML = '<tr><td colspan="4" class="empty">No products' + (S.brand ? ' for ' + esc(S.brand) : '') + ' yet. Add one in the <button class="link" data-go="products">Products</button> tab.</td></tr>'; return; }
+    tb.innerHTML = ps.map(function (p) {
+      return '<tr class="' + (p.low ? 'low' : '') + '">' +
+        '<td class="name"><strong>' + esc(p.name) + '</strong><div class="muted small">' + esc(p.sku) + brandTag(p.brand) + (p.low ? ' &nbsp;<span class="tag low">Low stock</span>' : '') + '</div></td>' +
+        '<td class="hide-sm">' + esc(p.category) + '</td>' +
+        '<td class="num onhand-cell"><span class="onhand">' + int(p.onHand) + '</span></td>' +
+        '<td class="acts"><div class="row-actions"><button class="sm" data-in="' + esc(p.key) + '">+ In</button>' +
+        '<button class="sm" data-out="' + esc(p.key) + '" ' + (p.onHand <= 0 ? 'disabled' : '') + '>− Out</button></div></td></tr>';
+    }).join('');
+  }
+  $('inventory').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.go) showTab(b.dataset.go);
+    if (b.dataset.in) { $('inProduct').value = b.dataset.in; updateInAvail(); showTab('stockin'); $('inQty').focus(); }
+    if (b.dataset.out) { $('outProduct').value = b.dataset.out; onOutProduct(); showTab('stockout'); $('outQty').focus(); }
+  });
+
+  /* Stock in */
+  function renderIn() {
+    productOptions($('inProduct'), false);
+    segment($('inType'), S.data.types.IN, S.inType, function (v) { S.inType = v; renderIn(); });
+    if (!$('inDate').value) $('inDate').value = S.data.today;
+    updateInAvail();
+  }
+  function updateInAvail() { var p = product($('inProduct').value); $('inAvail').textContent = p ? p.onHand : '–'; if (p && !$('inCost').value && p.unitCost) $('inCost').placeholder = Number(p.unitCost).toFixed(2); }
+  $('inProduct').addEventListener('change', updateInAvail);
+  function pick(sel) { return product(sel.value) || { brand: '', sku: '' }; }
+  $('inForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var btn = $('inSubmit'); btn.disabled = true;
+    call('recordTransaction', {
+      direction: 'IN', type: S.inType, brand: pick($('inProduct')).brand, sku: pick($('inProduct')).sku, qty: $('inQty').value,
+      unitPrice: $('inCost').value, date: $('inDate').value, notes: $('inNotes').value
+    }, function (data) {
+      btn.disabled = false; load(data); toast(data.saved.message);
+      $('inQty').value = ''; $('inCost').value = ''; $('inNotes').value = '';
+    }, function () { btn.disabled = false; });
+  });
+
+  /* Stock out */
+  function renderOut() {
+    productOptions($('outProduct'), true);
+    segment($('outType'), S.data.types.OUT, S.outType, function (v) { S.outType = v; renderOut(); });
+    if (!$('outDate').value) $('outDate').value = S.data.today;
+    var isSale = S.outType === 'Sale';
+    $('priceRow').style.display = isSale ? '' : 'none';
+    $('outPrice').required = isSale;
+    $('whoLabel').innerHTML = ({ Sale: 'Sold to', Consignment: 'Consigned to', Freebie: 'Given to', Adjustment: 'Who' })[S.outType] + ' <span class="opt">(optional)</span>';
+    $('outSubmit').textContent = ({ Sale: 'Record sale', Consignment: 'Record consignment', Freebie: 'Record freebie', Adjustment: 'Record adjustment' })[S.outType];
+    renderWho(); updateOutAvail();
+  }
+  function renderWho() {
+    var c = S.customer;
+    $('whoBox').innerHTML = c && (c.name || c.email)
+      ? '<span class="chip">' + esc(c.name || c.email) + (c.name && c.email ? ' <span class="small" style="opacity:.75">' + esc(c.email) + '</span>' : '') + '<button type="button" id="whoClear" title="Remove">×</button></span> <button type="button" class="link" id="whoEdit">Edit</button>'
+      : '<button type="button" id="whoAdd">+ Add ' + (S.outType === 'Sale' ? 'customer' : 'recipient') + '</button>';
+  }
+  $('whoBox').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'whoClear') { S.customer = null; renderWho(); }
+    else openCustomer(false);
+  });
+  function updateOutAvail() {
+    var p = product($('outProduct').value);
+    $('outAvail').textContent = p ? p.onHand : '–';
+    $('outQty').max = p ? p.onHand : '';
+  }
+  function onOutProduct() {
+    var p = product($('outProduct').value);
+    updateOutAvail();
+    if (p && p.price) { $('outPrice').value = Number(p.price).toFixed(2); syncTotal(); }
+  }
+  function syncTotal() { var q = Number($('outQty').value) || 0, u = $('outPrice').value; $('outTotal').value = u === '' || !q ? '' : (Number(u) * q).toFixed(2); }
+  function syncUnit() { var q = Number($('outQty').value) || 0, t = $('outTotal').value; if (t !== '' && q) $('outPrice').value = (Math.round(Number(t) / q * 100) / 100).toFixed(2); }
+  $('outProduct').addEventListener('change', onOutProduct);
+  $('outQty').addEventListener('input', syncTotal);
+  $('outPrice').addEventListener('input', syncTotal);
+  $('outTotal').addEventListener('input', syncUnit);
+
+  $('outForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var p = product($('outProduct').value), q = Number($('outQty').value);
+    if (p && q > p.onHand) { toast('Only ' + p.onHand + ' of "' + p.name + '" in stock.', true); return; }
+    // For a sale with no customer yet, offer the optional pop-up first.
+    if (S.outType === 'Sale' && !S.customer) { openCustomer(true); return; }
+    submitOut();
+  });
+  function submitOut() {
+    var btn = $('outSubmit'); btn.disabled = true;
+    var c = S.customer || {};
+    var isSale = S.outType === 'Sale';
+    call('recordTransaction', {
+      direction: 'OUT', type: S.outType, brand: pick($('outProduct')).brand, sku: pick($('outProduct')).sku, qty: $('outQty').value,
+      unitPrice: isSale ? $('outPrice').value : '', total: isSale ? $('outTotal').value : '', date: $('outDate').value,
+      customerName: c.name || '', customerEmail: c.email || '', notes: $('outNotes').value
+    }, function (data) {
+      btn.disabled = false; load(data); toast(data.saved.message);
+      $('outQty').value = ''; $('outTotal').value = ''; $('outNotes').value = '';
+      S.customer = null; renderWho(); onOutProduct();
+    }, function () { btn.disabled = false; });
+  }
+
+  /* Customer pop-up */
+  function renderCustomerList() {
+    $('custList').innerHTML = (S.data.customers || []).filter(function (c) { return c.name; })
+      .map(function (c) { return '<option value="' + esc(c.name) + '">' + esc(c.email) + '</option>'; }).join('');
+  }
+  function openCustomer(fromSubmit) {
+    S.pendingSubmit = fromSubmit;
+    var c = S.customer || {};
+    $('cName').value = c.name || ''; $('cEmail').value = c.email || ''; $('cErr').textContent = '';
+    $('custTitle').textContent = ({ Sale: 'Who was it sold to?', Consignment: 'Consigned to whom?', Freebie: 'Who got the freebie?', Adjustment: 'Who?' })[S.outType];
+    $('cSkip').textContent = fromSubmit ? 'Skip & record' : 'Cancel';
+    $('cSave').textContent = fromSubmit ? 'Save & record' : 'Save';
+    $('custModal').classList.add('show');
+    setTimeout(function () { $('cName').focus(); }, 30);
+  }
+  function closeCustomer() { $('custModal').classList.remove('show'); }
+  $('cName').addEventListener('input', function () {
+    var n = $('cName').value.trim().toLowerCase();
+    var m = (S.data.customers || []).filter(function (c) { return c.name && c.name.toLowerCase() === n; })[0];
+    if (m && m.email && !$('cEmail').value) $('cEmail').value = m.email;
+  });
+  $('cSave').addEventListener('click', function () {
+    var name = $('cName').value.trim(), email = $('cEmail').value.trim();
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { $('cErr').textContent = 'That email doesn\'t look right. Fix it or leave it blank.'; return; }
+    S.customer = name || email ? { name: name, email: email } : null;
+    closeCustomer(); renderWho();
+    if (S.pendingSubmit) submitOut();
+  });
+  $('cSkip').addEventListener('click', function () {
+    closeCustomer();
+    if (S.pendingSubmit) { S.customer = null; submitOut(); }
+  });
+  $('custModal').addEventListener('click', function (e) { if (e.target === $('custModal')) closeCustomer(); });
+  document.addEventListener('keydown', function (e) {
+    if (!$('custModal').classList.contains('show')) return;
+    if (e.key === 'Escape') closeCustomer();
+    if (e.key === 'Enter') { e.preventDefault(); $('cSave').click(); }
+  });
+
+  /* History */
+  function renderHistory() {
+    var types = []; ['IN', 'OUT'].forEach(function (d) { S.data.types[d].forEach(function (t) { var v = d + ':' + t; types.push('<option value="' + esc(v) + '">' + (d === 'IN' ? 'In · ' : 'Out · ') + esc(t) + '</option>'); }); });
+    var ft = $('fType').value; $('fType').innerHTML = '<option value="">All types</option>' + types.join(''); $('fType').value = ft;
+    var fp = $('fProduct').value;
+    var hp = vis(S.data.products);
+    $('fProduct').innerHTML = '<option value="">All products</option>' + hp.map(function (p) { return '<option value="' + esc(p.key) + '">' + (S.brand ? '' : esc(p.brand) + ' › ') + esc(p.name) + '</option>'; }).join('');
+    $('fProduct').value = hp.some(function (p) { return p.key === fp; }) ? fp : '';
+    drawHistory();
+  }
+  function drawHistory() {
+    var ft = $('fType').value, fp = $('fProduct').value, from = $('fFrom').value, to = $('fTo').value, q = $('fText').value.trim().toLowerCase();
+    var rows = vis(S.data.transactions).filter(function (t) {
+      if (ft && ft !== t.direction + ':' + t.type) return false;
+      if (fp && t.key !== fp) return false;
+      if (from && t.date < from) return false;
+      if (to && t.date > to) return false;
+      if (q && (t.customerName + ' ' + t.customerEmail + ' ' + t.notes + ' ' + t.product).toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    });
+    var salesTotal = 0, inUnits = 0, outUnits = 0;
+    rows.forEach(function (t) { if (t.type === 'Sale') salesTotal += Number(t.total) || 0; if (t.direction === 'IN') inUnits += t.qty; else outUnits += t.qty; });
+    $('histSummary').textContent = rows.length + ' entries · ' + inUnits + ' in · ' + outUnits + ' out · sales ' + money(salesTotal);
+    var tb = $('histTable').tBodies[0];
+    if (!rows.length) { tb.innerHTML = '<tr><td colspan="8" class="empty">No transactions yet.</td></tr>'; return; }
+    tb.innerHTML = rows.slice(0, 500).map(function (t) {
+      var who = t.customerName || t.customerEmail ? esc(t.customerName) + (t.customerEmail ? '<div class="muted small">' + esc(t.customerEmail) + '</div>' : '') : '<span class="muted">–</span>';
+      return '<tr><td style="white-space:nowrap">' + esc(t.date) + '</td><td>' + esc(t.product) + '<div class="muted small">' + esc(t.sku) + brandTag(t.brand) + '</div></td>' +
+        '<td><span class="tag ' + esc(t.direction) + '">' + (t.direction === 'IN' ? '+ ' : '− ') + esc(t.type) + '</span></td>' +
+        '<td class="num">' + (t.direction === 'IN' ? '+' : '−') + t.qty + '</td>' +
+        '<td class="num">' + (t.type === 'Sale' ? money(t.total) : t.total !== '' ? '<span class="muted">' + money(t.total) + '</span>' : '') + '</td>' +
+        '<td>' + who + '</td><td class="hide-sm small">' + esc(t.notes) + '</td>' +
+        '<td><button class="sm danger" data-del="' + esc(t.id) + '" title="Delete (undo)">Delete</button></td></tr>';
+    }).join('');
+  }
+  ['fType', 'fProduct', 'fFrom', 'fTo', 'fText'].forEach(function (id) { $(id).addEventListener('input', drawHistory); });
+  $('histTable').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-del]'); if (!b) return;
+    var t = S.data.transactions.filter(function (x) { return x.id === b.dataset.del; })[0];
+    if (!t || !confirm('Delete this entry?\n\n' + t.date + ' · ' + t.type + ' · ' + t.qty + ' × ' + t.product + '\n\nStock on hand will be adjusted automatically.')) return;
+    b.disabled = true;
+    call('deleteTransaction', t.id, function (data) { load(data); toast('Entry deleted. Stock updated.'); }, function () { b.disabled = false; });
+  });
+
+  /* Products */
+  function renderProducts() {
+    var cats = {}; S.data.products.forEach(function (p) { if (p.category) cats[p.category] = 1; });
+    $('catList').innerHTML = Object.keys(cats).sort().map(function (c) { return '<option value="' + esc(c) + '">'; }).join('');
+    if (!S.editingKey) {
+      var keep = $('pBrand').value;
+      $('pBrand').innerHTML = S.data.brands.map(function (b) { return '<option value="' + esc(b) + '">' + esc(b) + '</option>'; }).join('');
+      $('pBrand').value = S.brand || (S.data.brands.indexOf(keep) >= 0 ? keep : S.data.brands[0]);
+    }
+    var tb = $('prodTable').tBodies[0];
+    var ps = vis(S.data.products).slice().sort(function (a, b) { return a.brand.localeCompare(b.brand) || a.name.localeCompare(b.name); });
+    if (!ps.length) { tb.innerHTML = '<tr><td colspan="7" class="empty">No products' + (S.brand ? ' for ' + esc(S.brand) : '') + ' yet.</td></tr>'; }
+    else tb.innerHTML = ps.map(function (p) {
+      return '<tr><td>' + esc(p.sku) + '</td><td>' + esc(p.name) + brandTag(p.brand) + '</td><td class="hide-sm">' + esc(p.category) + '</td>' +
+        '<td class="num hide-sm">' + money(p.unitCost) + '</td><td class="num">' + money(p.price) + '</td><td class="num hide-sm">' + p.reorderLevel + '</td>' +
+        '<td><div class="row-actions"><button class="sm" data-edit="' + esc(p.key) + '">Edit</button><button class="sm danger" data-pdel="' + esc(p.key) + '">Delete</button></div></td></tr>';
+    }).join('');
+    renderBrands();
+  }
+  function resetProductForm() {
+    S.editingKey = null; $('prodForm').reset(); $('pSku').disabled = false; $('pBrand').disabled = false;
+    $('prodTitle').textContent = 'Add a product'; $('pSubmit').textContent = 'Add product'; $('pCancel').style.display = 'none';
+    renderProducts();
+  }
+  $('prodTable').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var p = product(b.dataset.edit || b.dataset.pdel); if (!p) return;
+    if (b.dataset.edit) {
+      S.editingKey = p.key;
+      $('pBrand').value = p.brand; $('pBrand').disabled = true;
+      $('pSku').value = p.sku; $('pSku').disabled = true; $('pName').value = p.name; $('pCat').value = p.category;
+      $('pCost').value = p.unitCost || ''; $('pPrice').value = p.price || ''; $('pReorder').value = p.reorderLevel || '';
+      $('prodTitle').textContent = 'Edit ' + p.name; $('pSubmit').textContent = 'Save changes'; $('pCancel').style.display = '';
+      window.scrollTo(0, 0); $('pName').focus();
+    }
+    if (b.dataset.pdel) {
+      if (!confirm('Delete product ' + p.name + ' (' + p.sku + ') from ' + p.brand + '?')) return;
+      call('deleteProduct', { brand: p.brand, sku: p.sku }, function (data) { load(data); toast('Product deleted.'); });
+    }
+  });
+  $('pCancel').addEventListener('click', resetProductForm);
+  $('prodForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var btn = $('pSubmit'); btn.disabled = true;
+    var editing = S.editingKey && product(S.editingKey);
+    var isNew = !editing;
+    call('saveProduct', {
+      isNew: isNew, brand: isNew ? $('pBrand').value : editing.brand, sku: isNew ? $('pSku').value : editing.sku,
+      name: $('pName').value, category: $('pCat').value,
+      unitCost: $('pCost').value, price: $('pPrice').value, reorderLevel: $('pReorder').value
+    }, function (data) {
+      btn.disabled = false; load(data); toast(isNew ? 'Product added.' : 'Product updated.'); resetProductForm();
+    }, function () { btn.disabled = false; });
+  });
+
+  /* Brands */
+  function renderBrands() {
+    var brands = S.data.brands;
+    $('brandList').innerHTML = brands.map(function (b) {
+      var n = S.data.products.filter(function (p) { return p.brand === b; }).length;
+      return '<div class="brand-row"><div><strong>' + esc(b) + '</strong> <span class="muted small">' + n + (n === 1 ? ' product' : ' products') + '</span></div>' +
+        '<div class="row-actions"><button class="sm" data-brename="' + esc(b) + '">Rename</button>' +
+        (brands.length > 1 ? '<button class="sm danger" data-bdel="' + esc(b) + '"' + (n ? ' disabled title="Remove its products first"' : '') + '>Delete</button>' : '') +
+        '</div></div>';
+    }).join('');
+  }
+  $('brandList').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.brename) {
+      var from = b.dataset.brename;
+      var to = prompt('Rename brand "' + from + '" to:', from);
+      if (to == null || !to.trim() || to.trim() === from) return;
+      call('renameBrand', { from: from, to: to.trim() }, function (data) {
+        if (S.brand === from) S.brand = data.saved.brand;
+        load(data); setBrand(S.brand); toast(data.saved.message);
+      });
+    }
+    if (b.dataset.bdel) {
+      if (!confirm('Delete brand "' + b.dataset.bdel + '"?')) return;
+      call('deleteBrand', b.dataset.bdel, function (data) { load(data); toast('Brand deleted.'); });
+    }
+  });
+  $('brandForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var name = $('bName').value.trim(); if (!name) return;
+    call('addBrand', name, function (data) {
+      $('bName').value = ''; S.data = data; setBrand(data.saved.brand); toast(data.saved.message + ' Now showing ' + data.saved.brand + '.');
+    });
+  });
+
+  /* ---------- passcode ---------- */
+  function savePin(p) { S.pin = p; try { if (p) localStorage.setItem('pbPin', p); else localStorage.removeItem('pbPin'); } catch (e) {} }
+  function cleanApi(u) { return String(u || '').trim().replace(/\/u\/\d+\//, '/').replace(/\?.*$/, ''); }
+  function showLock(msg, forget) {
+    if (forget) savePin('');
+    var needLink = !IN_GAS && !API_URL;
+    $('lockApi').style.display = needLink ? '' : 'none';
+    if (needLink && !$('lockApi').value) $('lockApi').value = S.api;
+    $('lockMsg').textContent = msg || '';
+    $('lockScreen').classList.add('show');
+    $('lockGo').disabled = false;
+    setTimeout(function () { $('lockPin').focus(); }, 30);
+  }
+  $('lockForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (!IN_GAS && !API_URL) {
+      var link = cleanApi($('lockApi').value);
+      if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(link)) {
+        $('lockMsg').textContent = 'Paste your Apps Script web app link. It starts with https://script.google.com/macros/s/ and ends with /exec.';
+        $('lockApi').focus(); return;
+      }
+      $('lockApi').value = link; S.api = link;
+      try { localStorage.setItem('pbApi', link); } catch (e2) {}
+    }
+    var p = $('lockPin').value.trim(); if (!p) { $('lockPin').focus(); return; }
+    $('lockGo').disabled = true; $('lockMsg').textContent = '';
+    S.pin = p;
+    call('getAppData', null, function (data) {
+      savePin(p); $('lockPin').value = ''; $('lockScreen').classList.remove('show'); load(data);
+    }, function () { $('lockGo').disabled = false; });
+  });
+  $('lockBtn').addEventListener('click', function () {
+    if (!confirm('Lock the app on this device? You will need the passcode to open it again.')) return;
+    savePin(''); S.data = null; showLock('');
+  });
+
+  /* ---------- start ---------- */
+  if (S.pin && (IN_GAS || S.api)) call('getAppData', null, load); else showLock('');
+})();
+</script>
+</body>
+</html>
