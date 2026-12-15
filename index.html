@@ -5,30 +5,57 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>Sales and Inventory Tracker</title>
+<title>Sales &amp; Inventory Tracker</title>
+<script>
+  // Apply the saved theme (or the device's own setting) before the page draws, so there is no flash.
+  (function () {
+    var t = 'light';
+    try {
+      t = localStorage.getItem('pbTheme');
+      if (t !== 'light' && t !== 'dark') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    } catch (e) { t = 'light'; }
+    document.documentElement.setAttribute('data-theme', t);
+  })();
+</script>
 <style>
   :root {
+    color-scheme: light;
     --bg: #f5f7f4; --card: #fff; --ink: #1d2a22; --muted: #66736b; --line: #e2e7e3;
-    --brand: #1f7a4d; --brand-ink: #fff; --brand-soft: #e6f3ec;
-    --in: #1f7a4d; --out: #b4532a; --warn: #b7791f; --warn-soft: #fdf3e1; --danger: #c0392b;
+    --brand: #1f7a4d; --brand-ink: #fff; --brand-soft: #e6f3ec; --header: #1f7a4d; --link: #1f7a4d;
+    --in: #1f7a4d; --out: #b4532a; --out-ink: #b4532a; --out-bg: #fbe9e1;
+    --warn: #b7791f; --warn-soft: #fdf3e1; --danger: #c0392b; --danger-bg: #c0392b;
+    --field: #fff; --field-line: #cfd7d1; --hover-line: #c9d1cb;
+    --tag-bg: #eef1ef; --low-bg: #fbe3bf; --low-ink: #8a5a12; --brand-tag-bg: #e9eefa; --brand-tag-ink: #34508a;
+    --on-bg: #1d2a22; --on-ink: #fff; --toast-bg: #1d2a22; --scrim: rgba(20,30,25,.45);
     --radius: 12px; --shadow: 0 1px 2px rgba(0,0,0,.05), 0 2px 8px rgba(0,0,0,.04);
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #0f1512; --card: #18211c; --ink: #e6ece8; --muted: #9aa8a0; --line: #2a352f;
+    --brand: #1f7a4d; --brand-ink: #fff; --brand-soft: #1b3a2a; --header: #14563a; --link: #6fd3a0;
+    --in: #6fd3a0; --out: #b4532a; --out-ink: #f2a27c; --out-bg: #3b2419;
+    --warn: #e0b057; --warn-soft: #2a2416; --danger: #ff8a7a; --danger-bg: #b3392b;
+    --field: #111915; --field-line: #34413a; --hover-line: #4a5a51;
+    --tag-bg: #253029; --low-bg: #4a3816; --low-ink: #f4c96f; --brand-tag-bg: #1f2a44; --brand-tag-ink: #aac2f6;
+    --on-bg: #e6ece8; --on-ink: #0f1512; --toast-bg: #2c3b33; --scrim: rgba(0,0,0,.6);
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 2px 8px rgba(0,0,0,.25);
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; background: var(--bg); color: var(--ink);
     font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  header { background: var(--brand); color: var(--brand-ink); padding: 14px 18px 0; position: sticky; top: 0; z-index: 5; }
+  header { background: var(--header); color: var(--brand-ink); padding: 14px 18px 0; position: sticky; top: 0; z-index: 5; }
   header h1 { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: .2px; white-space: nowrap; }
   header .t-short { display: none; }
   .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
   #brandSel { width: auto; max-width: 52vw; padding: 7px 30px 7px 12px; background-color: rgba(255,255,255,.14); color: #fff;
     border: 1px solid rgba(255,255,255,.4); border-radius: 999px; font-weight: 600; cursor: pointer; }
-  #brandSel option { color: #1d2a22; background: #fff; }
-  .tag.brand { background: #e9eefa; color: #34508a; }
+  #brandSel option { color: var(--ink); background: var(--card); }
+  .tag.brand { background: var(--brand-tag-bg); color: var(--brand-tag-ink); }
   .brand-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 2px; border-bottom: 1px solid var(--line); }
   .brand-row:last-child { border-bottom: 0; }
   #brandForm input { max-width: 280px; }
   .top-right { display: flex; align-items: center; gap: 8px; min-width: 0; }
-  #lockBtn { background: none; border: 1px solid rgba(255,255,255,.4); color: #fff; border-radius: 999px; padding: 6px 10px; font-size: 13px; }
+  #lockBtn, #themeBtn { background: none; border: 1px solid rgba(255,255,255,.4); color: #fff; border-radius: 999px; padding: 6px 10px; font-size: 13px; }
   #lockScreen { position: fixed; inset: 0; background: var(--bg); z-index: 50; display: none; align-items: center; justify-content: center; padding: 20px; }
   #lockScreen.show { display: flex; }
   #lockScreen .modal { box-shadow: var(--shadow); border: 1px solid var(--line); text-align: center; }
@@ -56,31 +83,31 @@
   tr:last-child td { border-bottom: 0; }
   .onhand { font-weight: 700; font-size: 16px; }
   .low td { background: var(--warn-soft); }
-  .tag { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: #eef1ef; color: var(--muted); white-space: nowrap; }
-  .tag.low { background: #fbe3bf; color: #8a5a12; }
+  .tag { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--tag-bg); color: var(--muted); white-space: nowrap; }
+  .tag.low { background: var(--low-bg); color: var(--low-ink); }
   .tag.IN { background: var(--brand-soft); color: var(--in); }
-  .tag.OUT { background: #fbe9e1; color: var(--out); }
+  .tag.OUT { background: var(--out-bg); color: var(--out-ink); }
   .muted { color: var(--muted); } .small { font-size: 12.5px; }
   .row-actions { display: flex; gap: 6px; justify-content: flex-end; }
-  button, .btn { font: inherit; border-radius: 9px; border: 1px solid var(--line); background: #fff; color: var(--ink);
+  button, .btn { font: inherit; border-radius: 9px; border: 1px solid var(--line); background: var(--field); color: var(--ink);
     padding: 8px 14px; cursor: pointer; font-weight: 550; }
-  button:hover { border-color: #c9d1cb; }
+  button:hover { border-color: var(--hover-line); }
   button.primary { background: var(--brand); color: #fff; border-color: var(--brand); }
   button.primary:hover { filter: brightness(1.06); }
   button.out { background: var(--out); border-color: var(--out); color: #fff; }
   button.sm { padding: 4px 10px; font-size: 13px; }
-  button.link { border: 0; background: none; color: var(--brand); padding: 4px 2px; text-decoration: underline; }
+  button.link { border: 0; background: none; color: var(--link); padding: 4px 2px; text-decoration: underline; }
   button.danger { color: var(--danger); }
   button:disabled { opacity: .55; cursor: default; }
   form .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 14px; }
   label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
   label .opt { font-weight: 400; color: var(--muted); }
-  input, select, textarea { width: 100%; font: inherit; padding: 9px 10px; border: 1px solid #cfd7d1; border-radius: 9px; background: #fff; color: var(--ink); }
+  input, select, textarea { width: 100%; font: inherit; padding: 9px 10px; border: 1px solid var(--field-line); border-radius: 9px; background: var(--field); color: var(--ink); }
   input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand-soft); border-color: var(--brand); }
   textarea { min-height: 60px; resize: vertical; }
   .seg { display: flex; flex-wrap: wrap; gap: 6px; }
   .seg button { border-radius: 999px; padding: 7px 14px; }
-  .seg button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .seg button.on { background: var(--on-bg); color: var(--on-ink); border-color: var(--on-bg); }
   .hint { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
   .avail { font-weight: 650; }
   .actions { display: flex; gap: 10px; align-items: center; margin-top: 16px; flex-wrap: wrap; }
@@ -90,17 +117,17 @@
   .scroll { overflow-x: auto; }
   .empty { text-align: center; padding: 28px 10px; color: var(--muted); }
   /* modal */
-  .overlay { position: fixed; inset: 0; background: rgba(20,30,25,.45); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 20; }
+  .overlay { position: fixed; inset: 0; background: var(--scrim); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 20; }
   .overlay.show { display: flex; }
-  .modal { background: #fff; border-radius: 16px; width: 100%; max-width: 420px; padding: 20px; box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+  .modal { background: var(--card); color: var(--ink); border-radius: 16px; width: 100%; max-width: 420px; padding: 20px; box-shadow: 0 10px 40px rgba(0,0,0,.25); }
   .modal h3 { margin: 0 0 4px; font-size: 17px; }
   .modal .field { margin-top: 12px; }
   .modal .actions { justify-content: flex-end; }
   /* toast */
-  #toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%) translateY(20px); background: var(--ink); color: #fff;
+  #toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%) translateY(20px); background: var(--toast-bg); color: #fff;
     padding: 11px 16px; border-radius: 10px; opacity: 0; transition: .2s; pointer-events: none; max-width: 92vw; z-index: 30; }
   #toast.show { opacity: 1; transform: translateX(-50%); }
-  #toast.err { background: var(--danger); }
+  #toast.err { background: var(--danger-bg); }
   .loading { position: fixed; top: 0; left: 0; height: 3px; width: 100%; background: linear-gradient(90deg, transparent, #9be3bd, transparent);
     background-size: 50% 100%; animation: load 1s linear infinite; display: none; z-index: 40; }
   .loading.show { display: block; }
@@ -109,12 +136,13 @@
   @media (max-width: 640px) {
     main { padding: 12px; }
     header { padding: 12px 12px 0; }
-    header h1 { font-size: 16px; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    header h1 { font-size: 15px; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
     header .ico, header .t-full { display: none; }
     header .t-short { display: inline; }
-    #brandSel { max-width: 46vw; flex-shrink: 1; min-width: 0; font-size: 14px; }
-    #lockBtn { padding: 5px 8px; flex-shrink: 0; }
-    .topbar { gap: 8px; }
+    #brandSel { max-width: 36vw; flex-shrink: 1; min-width: 0; font-size: 13px; padding: 6px 22px 6px 10px; background-position: right 6px center; }
+    #lockBtn, #themeBtn { padding: 5px 8px; flex-shrink: 0; }
+    .topbar { gap: 6px; }
+    .top-right { gap: 6px; }
     .hide-sm { display: none; }
     #invTable thead { display: none; }
     #invTable tr { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 10px 4px; border-bottom: 1px solid var(--line); }
@@ -132,9 +160,10 @@
 <div class="loading" id="loading"></div>
 <header>
   <div class="topbar">
-    <h1><span class="ico">📦 </span><span class="t-full">Sales and Inventory Tracker</span><span class="t-short">Sales &amp; Inventory</span></h1>
+    <h1><span class="ico">📦 </span><span class="t-full">Sales &amp; Inventory Tracker</span><span class="t-short">Sales &amp; Inventory</span></h1>
     <div class="top-right">
       <select id="brandSel" aria-label="Brand" title="Switch brand"></select>
+      <button type="button" id="themeBtn" title="Switch light / dark mode" aria-label="Switch light / dark mode">🌙</button>
       <button type="button" id="lockBtn" title="Lock this device">🔒</button>
     </div>
   </div>
@@ -289,7 +318,7 @@
 <div id="lockScreen" role="dialog" aria-modal="true" aria-labelledby="lockTitle">
   <form class="modal" id="lockForm" autocomplete="off">
     <div class="logo">📦</div>
-    <h3 id="lockTitle">Sales and Inventory Tracker</h3>
+    <h3 id="lockTitle">Sales &amp; Inventory Tracker</h3>
     <div class="muted small">Enter the passcode. This device will remember it.</div>
     <input id="lockApi" type="url" inputmode="url" autocomplete="off" placeholder="App link (…/exec)" aria-label="App link" style="display:none">
     <input id="lockPin" type="password" autocomplete="current-password" placeholder="Passcode" aria-label="Passcode">
@@ -736,6 +765,22 @@
     savePin(''); S.data = null; showLock('');
   });
 
+  /* ---------- light / dark mode ---------- */
+  function theme() { return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'; }
+  function showThemeBtn() {
+    var dark = theme() === 'dark';
+    $('themeBtn').textContent = dark ? '☀️' : '🌙';
+    $('themeBtn').title = dark ? 'Switch to light mode' : 'Switch to dark mode';
+    $('themeBtn').setAttribute('aria-label', $('themeBtn').title);
+  }
+  $('themeBtn').addEventListener('click', function () {
+    var next = theme() === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    try { localStorage.setItem('pbTheme', next); } catch (e) {}
+    showThemeBtn();
+  });
+  showThemeBtn();
+
   /* ---------- start ---------- */
   if (S.pin && (IN_GAS || S.api)) call('getAppData', null, load); else showLock('');
 })();
@@ -744,9 +789,12 @@
 </html>
 
 
-  
-
-
+   
     
- 
+     
+
+
   
+ 
+
+
