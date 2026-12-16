@@ -132,6 +132,39 @@
     background-size: 50% 100%; animation: load 1s linear infinite; display: none; z-index: 40; }
   .loading.show { display: block; }
   @keyframes load { from { background-position: -50% 0; } to { background-position: 150% 0; } }
+  /* expenses & receipts */
+  .receipt-box { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .receipt-box img, .receipt-box .pdf { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); }
+  .receipt-box .pdf { display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; background: var(--tag-bg); color: var(--muted); }
+  .tag.cat { background: var(--brand-soft); color: var(--in); }
+  #rcptModal .modal { max-width: 760px; }
+  #rcptBody { margin-top: 12px; text-align: center; min-height: 80px; }
+  #rcptBody img { max-width: 100%; max-height: 70vh; border-radius: 10px; }
+  .icon-btn { padding: 4px 8px; }
+  /* reports */
+  .rep-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .rep-head h2 { margin: 0; }
+  #rOut tfoot td { font-weight: 700; border-top: 2px solid var(--line); border-bottom: 0; }
+  #rOut td .small { white-space: nowrap; }
+  .bar { height: 6px; border-radius: 3px; background: var(--brand); min-width: 2px; }
+  .bar-cell { width: 30%; }
+  .quick { margin-top: 10px; }
+  .quick button { padding: 5px 12px; font-size: 13px; }
+  .stat .value.text { font-size: 17px; line-height: 1.3; padding-top: 4px; }
+  @media print {
+    :root, :root[data-theme="dark"] {
+      color-scheme: light; --bg: #fff; --card: #fff; --ink: #000; --muted: #555; --line: #ccc;
+      --brand-soft: #e6f3ec; --in: #1f7a4d; --tag-bg: #eee; --brand-tag-bg: #e9eefa; --brand-tag-ink: #34508a; --brand: #1f7a4d;
+    }
+    header, nav, .no-print, #toast, .loading, .overlay, #lockScreen { display: none !important; }
+    main > section { display: none !important; }
+    main > section#reports { display: block !important; }
+    main { padding: 0; max-width: none; }
+    .card, .stat { box-shadow: none; border: 1px solid #ccc; break-inside: avoid; }
+    .print-only { display: block; }
+    .scroll { overflow: visible; }
+    th, td { padding: 5px 6px; }
+  }
   /* mobile: inventory as cards */
   @media (max-width: 640px) {
     main { padding: 12px; }
@@ -153,6 +186,20 @@
     #invTable .row-actions { justify-content: flex-start; }
     #invTable tr.low { background: var(--warn-soft); border-radius: 8px; }
     #invTable tr.low td { background: none; }
+    #rOut .scroll table { min-width: 600px; }
+    #rOut .scroll::before { content: 'Swipe the table sideways to see all columns →'; display: block; position: sticky; left: 0;
+      font-size: 12px; color: var(--muted); margin: -6px 0 6px; }
+    #expTable thead { display: none; }
+    #expTable tr { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; padding: 11px 4px; border-bottom: 1px solid var(--line); }
+    #expTable tr:last-child { border-bottom: 0; }
+    #expTable td { border: 0; padding: 0; }
+    #expTable td:nth-child(1) { grid-column: 1; grid-row: 1; font-size: 12.5px; color: var(--muted); }
+    #expTable td:nth-child(2) { grid-column: 1; grid-row: 2; }
+    #expTable td:nth-child(3) { grid-column: 1 / -1; grid-row: 3; }
+    #expTable td:nth-child(4) { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: 16px; }
+    #expTable td:nth-child(5) { grid-column: 1 / -1; grid-row: 4; margin-top: 4px; }
+    #expTable .row-actions { justify-content: flex-start; }
+    #expTable td.empty { grid-column: 1 / -1; }
   }
 </style>
 </head>
@@ -171,7 +218,9 @@
     <button data-tab="inventory" class="active">Inventory</button>
     <button data-tab="stockin">Stock In</button>
     <button data-tab="stockout">Stock Out</button>
+    <button data-tab="expenses">Expenses</button>
     <button data-tab="history">History</button>
+    <button data-tab="reports">Reports</button>
     <button data-tab="products">Products</button>
   </nav>
 </header>
@@ -256,6 +305,72 @@
     </div>
   </section>
 
+  <!-- EXPENSES -->
+  <section id="expenses">
+    <form class="card" id="expForm" autocomplete="off">
+      <h2 id="expTitle">Add an expense</h2>
+      <div class="grid">
+        <div><label for="eDate">Date</label><input id="eDate" type="date" required></div>
+        <div><label for="eBrand">Brand</label><select id="eBrand" required></select></div>
+        <div><label for="eCat">Category</label><select id="eCat" required></select></div>
+        <div><label for="eAmount">Amount</label><input id="eAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00" required></div>
+        <div><label for="eVendor">Paid to <span class="opt">(optional)</span></label><input id="eVendor" list="vendorList" maxlength="120" placeholder="Store, supplier, app…"><datalist id="vendorList"></datalist></div>
+        <div><label for="eDesc">Description <span class="opt">(optional)</span></label><input id="eDesc" maxlength="500" placeholder="What was it for?"></div>
+      </div>
+      <div style="margin-top:14px">
+        <label>Receipt photo <span class="opt">(optional)</span></label>
+        <div class="receipt-box" id="eReceipt"></div>
+        <input id="eFile" type="file" accept="image/*,application/pdf" style="display:none">
+      </div>
+      <div class="actions">
+        <button class="primary" type="submit" id="eSubmit">Add expense</button>
+        <button type="button" id="eCancel" style="display:none">Cancel edit</button>
+      </div>
+    </form>
+    <div class="card">
+      <h2>Expenses <span class="muted" id="expBrand" style="font-weight:500"></span></h2>
+      <div class="filters">
+        <select id="efCat"><option value="">All categories</option></select>
+        <input id="efFrom" type="date" title="From">
+        <input id="efTo" type="date" title="To">
+        <input id="efText" type="search" placeholder="Search paid to / description">
+      </div>
+      <div class="muted small" id="expSummary"></div>
+      <div class="scroll">
+        <table id="expTable">
+          <thead><tr><th>Date</th><th>Category</th><th>Paid to / description</th><th class="num">Amount</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- REPORTS -->
+  <section id="reports">
+    <div class="card no-print">
+      <h2>Reports</h2>
+      <div class="seg" id="rKind"></div>
+      <div class="filters" style="margin-top:12px;margin-bottom:0">
+        <div><label for="rBrand">Brand</label><select id="rBrand"></select></div>
+        <div><label for="rFrom">From</label><input id="rFrom" type="date"></div>
+        <div><label for="rTo">To</label><input id="rTo" type="date"></div>
+      </div>
+      <div class="seg quick" id="rQuick">
+        <button type="button" data-q="month">This month</button>
+        <button type="button" data-q="lastmonth">Last month</button>
+        <button type="button" data-q="30">Last 30 days</button>
+        <button type="button" data-q="year">This year</button>
+        <button type="button" data-q="all">All time</button>
+      </div>
+      <div class="actions">
+        <button class="primary" type="button" id="rRun">Run report</button>
+        <button type="button" id="rCsv" disabled>Download CSV</button>
+        <button type="button" id="rPrint" disabled>Print / Save PDF</button>
+      </div>
+    </div>
+    <div id="rOut"></div>
+  </section>
+
   <!-- PRODUCTS -->
   <section id="products">
     <form class="card" id="prodForm" autocomplete="off">
@@ -308,6 +423,19 @@
     <div class="actions">
       <button type="button" id="cSkip">Skip</button>
       <button type="button" class="primary" id="cSave">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Receipt viewer -->
+<div class="overlay" id="rcptModal" role="dialog" aria-modal="true" aria-labelledby="rcptTitle">
+  <div class="modal">
+    <h3 id="rcptTitle">Receipt</h3>
+    <div class="muted small" id="rcptSub"></div>
+    <div id="rcptBody"></div>
+    <div class="actions">
+      <a class="btn small" id="rcptDrive" href="#" target="_blank" rel="noopener" style="display:none;text-decoration:none">Open in Google Drive</a>
+      <button type="button" class="primary" id="rcptClose">Close</button>
     </div>
   </div>
 </div>
@@ -397,6 +525,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('nav button'), function (b) { b.classList.toggle('active', b.dataset.tab === name); });
     Array.prototype.forEach.call(document.querySelectorAll('main > section'), function (s) { s.classList.toggle('active', s.id === name); });
     window.scrollTo(0, 0);
+    if (name === 'reports' && S.data && !S.report) runReport();
   }
   $('tabs').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) showTab(b.dataset.tab); });
 
@@ -426,6 +555,7 @@
   /* ---------- render ---------- */
   function renderAll() {
     renderBrandSel(); renderStats(); renderInventory(); renderIn(); renderOut(); renderHistory(); renderProducts(); renderCustomerList();
+    renderExpenses(); renderReportForm();
   }
 
   function renderBrandSel() {
@@ -699,9 +829,11 @@
     var brands = S.data.brands;
     $('brandList').innerHTML = brands.map(function (b) {
       var n = S.data.products.filter(function (p) { return p.brand === b; }).length;
-      return '<div class="brand-row"><div><strong>' + esc(b) + '</strong> <span class="muted small">' + n + (n === 1 ? ' product' : ' products') + '</span></div>' +
+      var ne = (S.data.expenses || []).filter(function (x) { return x.brand === b; }).length;
+      return '<div class="brand-row"><div><strong>' + esc(b) + '</strong> <span class="muted small">' + n + (n === 1 ? ' product' : ' products') +
+        (ne ? ' · ' + ne + (ne === 1 ? ' expense' : ' expenses') : '') + '</span></div>' +
         '<div class="row-actions"><button class="sm" data-brename="' + esc(b) + '">Rename</button>' +
-        (brands.length > 1 ? '<button class="sm danger" data-bdel="' + esc(b) + '"' + (n ? ' disabled title="Remove its products first"' : '') + '>Delete</button>' : '') +
+        (brands.length > 1 ? '<button class="sm danger" data-bdel="' + esc(b) + '"' + (n || ne ? ' disabled title="Remove its products and expenses first"' : '') + '>Delete</button>' : '') +
         '</div></div>';
     }).join('');
   }
@@ -728,6 +860,337 @@
       $('bName').value = ''; S.data = data; setBrand(data.saved.brand); toast(data.saved.message + ' Now showing ' + data.saved.brand + '.');
     });
   });
+
+  /* ---------- expenses ---------- */
+  S.exp = { editing: null, photo: null, remove: false, cache: {} };
+  function expense(id) { return (S.data.expenses || []).filter(function (x) { return x.id === id; })[0]; }
+  function options(list, cur) { return list.map(function (v) { return '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join(''); }
+  function renderExpenses() {
+    var cats = S.data.expenseCategories || [];
+    if (!S.exp.editing) {
+      $('eBrand').innerHTML = options(S.data.brands, S.brand || ($('eBrand').value && S.data.brands.indexOf($('eBrand').value) >= 0 ? $('eBrand').value : S.data.brands[0]));
+      if (!$('eCat').value || cats.indexOf($('eCat').value) < 0) $('eCat').innerHTML = '<option value="">Choose…</option>' + options(cats, '');
+      if (!$('eDate').value) $('eDate').value = S.data.today;
+    }
+    var fc = $('efCat').value;
+    $('efCat').innerHTML = '<option value="">All categories</option>' + options(cats, fc);
+    var vendors = {}; (S.data.expenses || []).forEach(function (x) { if (x.vendor) vendors[x.vendor] = 1; });
+    $('vendorList').innerHTML = Object.keys(vendors).sort().map(function (v) { return '<option value="' + esc(v) + '">'; }).join('');
+    $('expBrand').textContent = S.brand ? '· ' + S.brand : '· all brands';
+    drawReceiptBox(); drawExpenses();
+  }
+  function drawExpenses() {
+    var fc = $('efCat').value, from = $('efFrom').value, to = $('efTo').value, q = $('efText').value.trim().toLowerCase();
+    var rows = vis(S.data.expenses || []).filter(function (x) {
+      if (fc && x.category !== fc) return false;
+      if (from && x.date < from) return false;
+      if (to && x.date > to) return false;
+      if (q && (x.vendor + ' ' + x.description).toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    });
+    var total = 0; rows.forEach(function (x) { total += x.amount; });
+    $('expSummary').textContent = rows.length + (rows.length === 1 ? ' expense' : ' expenses') + ' · total ' + money(total);
+    var tb = $('expTable').tBodies[0];
+    if (!rows.length) { tb.innerHTML = '<tr><td colspan="5" class="empty">No expenses' + (S.brand ? ' for ' + esc(S.brand) : '') + ' yet.</td></tr>'; return; }
+    tb.innerHTML = rows.slice(0, 500).map(function (x) {
+      return '<tr><td style="white-space:nowrap">' + esc(x.date) + '</td>' +
+        '<td><span class="tag cat">' + esc(x.category) + '</span>' + brandTag(x.brand) + '</td>' +
+        '<td>' + (x.vendor ? '<strong>' + esc(x.vendor) + '</strong>' : '') + (x.description ? '<div class="' + (x.vendor ? 'muted small' : '') + '">' + esc(x.description) + '</div>' : '') +
+          (!x.vendor && !x.description ? '<span class="muted">–</span>' : '') + '</td>' +
+        '<td class="num"><strong>' + money(x.amount) + '</strong></td>' +
+        '<td><div class="row-actions">' +
+          (x.hasReceipt ? '<button class="sm icon-btn" data-rcpt="' + esc(x.id) + '" title="View receipt" aria-label="View receipt">📷</button>' : '') +
+          '<button class="sm" data-eedit="' + esc(x.id) + '">Edit</button>' +
+          '<button class="sm danger" data-edel="' + esc(x.id) + '">Delete</button></div></td></tr>';
+    }).join('');
+  }
+  ['efCat', 'efFrom', 'efTo', 'efText'].forEach(function (id) { $(id).addEventListener('input', drawExpenses); });
+
+  function drawReceiptBox() {
+    var box = $('eReceipt'), ph = S.exp.photo, cur = S.exp.editing && expense(S.exp.editing);
+    var hasOld = cur && cur.hasReceipt && !S.exp.remove;
+    if (ph) {
+      box.innerHTML = (ph.type === 'application/pdf' ? '<div class="pdf">PDF</div>' : '<img src="' + esc(ph.url) + '" alt="Receipt preview">') +
+        '<span class="small muted">' + esc(ph.label) + '</span>' +
+        '<button type="button" class="sm" data-r="pick">Change</button><button type="button" class="sm danger" data-r="clear">✕ Remove</button>';
+    } else if (hasOld) {
+      box.innerHTML = '<button type="button" class="sm" data-r="view">📷 View current receipt</button>' +
+        '<button type="button" class="sm" data-r="pick">Replace</button><button type="button" class="sm danger" data-r="remove">✕ Remove</button>';
+    } else {
+      box.innerHTML = '<button type="button" data-r="pick">📷 Add receipt photo</button>' +
+        (cur && cur.hasReceipt ? ' <span class="small muted">Receipt will be removed when you save.</span> <button type="button" class="link" data-r="undo">Undo</button>' : '');
+    }
+  }
+  $('eReceipt').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var a = b.dataset.r;
+    if (a === 'pick') { $('eFile').value = ''; $('eFile').click(); }
+    if (a === 'clear') { S.exp.photo = null; drawReceiptBox(); }
+    if (a === 'remove') { S.exp.remove = true; drawReceiptBox(); }
+    if (a === 'undo') { S.exp.remove = false; drawReceiptBox(); }
+    if (a === 'view') viewReceipt(S.exp.editing);
+  });
+  $('eFile').addEventListener('change', function () {
+    var f = $('eFile').files && $('eFile').files[0]; if (!f) return;
+    preparePhoto(f, function (ph) { S.exp.photo = ph; drawReceiptBox(); }, function (msg) { toast(msg, true); });
+  });
+
+  /** Shrinks a photo to at most 1600px (JPEG) so it uploads fast. PDFs and photos the browser can't open are sent as they are. */
+  var MAX_BYTES = 8 * 1024 * 1024;
+  function preparePhoto(file, ok, fail) {
+    var type = (file.type || '').toLowerCase();
+    if (!type && /\.(heic|heif)$/i.test(file.name)) type = 'image/heic';
+    if (!type && /\.pdf$/i.test(file.name)) type = 'application/pdf';
+    var asIs = function () {
+      if (['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/heic', 'image/heif', 'application/pdf'].indexOf(type) < 0) return fail('Please choose a photo (JPG, PNG, HEIC) or a PDF.');
+      if (file.size > MAX_BYTES) return fail('That file is too large (max 8 MB).');
+      var r = new FileReader();
+      r.onload = function () { var url = String(r.result); ok({ data: url.split(',')[1], type: type, name: file.name, url: url, label: file.name + ' · ' + Math.round(file.size / 1024) + ' KB' }); };
+      r.onerror = function () { fail('Could not read that file.'); };
+      r.readAsDataURL(file);
+    };
+    if (type === 'application/pdf' || type === 'image/gif') return asIs();
+    if (type.indexOf('image/') !== 0) return fail('Please choose a photo (JPG, PNG, HEIC) or a PDF.');
+    var src = URL.createObjectURL(file), img = new Image();
+    img.onload = function () {
+      var scale = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+      var c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.naturalWidth * scale)); c.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      var ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); ctx.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(src);
+      var url = c.toDataURL('image/jpeg', 0.82), data = url.split(',')[1];
+      ok({ data: data, type: 'image/jpeg', name: file.name.replace(/\.\w+$/, '') + '.jpg', url: url,
+        label: c.width + '×' + c.height + ' · ' + Math.round(data.length * 0.75 / 1024) + ' KB' });
+    };
+    img.onerror = function () { URL.revokeObjectURL(src); asIs(); }; // e.g. HEIC on a browser that can't show it
+    img.src = src;
+  }
+
+  function resetExpenseForm() {
+    S.exp.editing = null; S.exp.photo = null; S.exp.remove = false;
+    var keepDate = $('eDate').value;
+    $('expForm').reset(); $('eDate').value = keepDate || S.data.today;
+    $('expTitle').textContent = 'Add an expense'; $('eSubmit').textContent = 'Add expense'; $('eCancel').style.display = 'none';
+    renderExpenses();
+  }
+  $('eCancel').addEventListener('click', resetExpenseForm);
+  $('expTable').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.rcpt) viewReceipt(b.dataset.rcpt);
+    var x = expense(b.dataset.eedit || b.dataset.edel); if (!x) return;
+    if (b.dataset.eedit) {
+      S.exp.editing = x.id; S.exp.photo = null; S.exp.remove = false;
+      $('eDate').value = x.date; $('eBrand').innerHTML = options(S.data.brands, x.brand);
+      $('eCat').innerHTML = options(S.data.expenseCategories, x.category);
+      $('eAmount').value = x.amount; $('eVendor').value = x.vendor; $('eDesc').value = x.description;
+      $('expTitle').textContent = 'Edit expense'; $('eSubmit').textContent = 'Save changes'; $('eCancel').style.display = '';
+      drawReceiptBox(); window.scrollTo(0, 0); $('eAmount').focus();
+    }
+    if (b.dataset.edel) {
+      if (!confirm('Delete this expense?\n\n' + x.date + ' · ' + x.category + ' · ' + money(x.amount) + (x.vendor ? ' · ' + x.vendor : '') +
+        (x.hasReceipt ? '\n\nIts receipt photo will be moved to the Google Drive trash.' : ''))) return;
+      b.disabled = true;
+      call('deleteExpense', x.id, function (data) {
+        if (S.exp.editing === x.id) S.exp.editing = null;
+        load(data); toast('Expense deleted.');
+      }, function () { b.disabled = false; });
+    }
+  });
+  $('expForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var btn = $('eSubmit'), label = btn.textContent; btn.disabled = true;
+    btn.textContent = S.exp.photo ? 'Uploading…' : 'Saving…';
+    var ph = S.exp.photo;
+    call('saveExpense', {
+      id: S.exp.editing || '', date: $('eDate').value, brand: $('eBrand').value, category: $('eCat').value,
+      amount: $('eAmount').value, vendor: $('eVendor').value, description: $('eDesc').value,
+      photo: ph ? { data: ph.data, type: ph.type, name: ph.name } : null, removePhoto: S.exp.remove
+    }, function (data) {
+      btn.disabled = false; btn.textContent = label;
+      if (S.exp.editing) delete S.exp.cache[S.exp.editing];
+      S.exp.editing = null; load(data); toast(data.saved.message); resetExpenseForm();
+    }, function () { btn.disabled = false; btn.textContent = label; });
+  });
+
+  /* Receipt viewer */
+  function viewReceipt(id) {
+    var x = expense(id) || (S.report && S.report.rows && S.report.rows.filter(function (r) { return r.id === id; })[0]);
+    if (!x) return;
+    $('rcptTitle').textContent = 'Receipt · ' + money(x.amount);
+    $('rcptSub').textContent = [x.date, x.brand, x.category, x.vendor].filter(Boolean).join(' · ');
+    $('rcptDrive').style.display = x.link ? '' : 'none'; $('rcptDrive').href = x.link || '#';
+    $('rcptModal').classList.add('show');
+    var show = function (r) {
+      var url = 'data:' + r.type + ';base64,' + r.data;
+      if (r.type === 'application/pdf') {
+        var blobUrl = URL.createObjectURL(new Blob([Uint8Array.from(atob(r.data), function (c) { return c.charCodeAt(0); })], { type: r.type }));
+        $('rcptBody').innerHTML = '<p>This receipt is a PDF.</p><a class="btn" target="_blank" rel="noopener" href="' + esc(blobUrl) + '">Open PDF</a>';
+      } else {
+        $('rcptBody').innerHTML = '<img alt="Receipt photo" src="' + esc(url) + '">';
+      }
+    };
+    if (S.exp.cache[id]) return show(S.exp.cache[id]);
+    $('rcptBody').innerHTML = '<p class="muted">Loading receipt…</p>';
+    call('getReceipt', id, function (r) { S.exp.cache[id] = r; if ($('rcptModal').classList.contains('show')) show(r); },
+      function () { $('rcptBody').innerHTML = '<p class="muted">Could not load the receipt.</p>'; });
+  }
+  function closeReceipt() { $('rcptModal').classList.remove('show'); $('rcptBody').innerHTML = ''; }
+  $('rcptClose').addEventListener('click', closeReceipt);
+  $('rcptModal').addEventListener('click', function (e) { if (e.target === $('rcptModal')) closeReceipt(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('rcptModal').classList.contains('show')) closeReceipt(); });
+
+  /* ---------- reports ---------- */
+  S.rKind = 'stock'; S.report = null;
+  var KINDS = { stock: 'Stock & Sales', expenses: 'Expenses' };
+  function ymd(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function todayDate() { var t = S.data.today.split('-'); return new Date(+t[0], +t[1] - 1, +t[2]); }
+  function quickRange(q) {
+    var t = todayDate(), y = t.getFullYear(), m = t.getMonth();
+    if (q === 'month') return [ymd(new Date(y, m, 1)), ymd(t)];
+    if (q === 'lastmonth') return [ymd(new Date(y, m - 1, 1)), ymd(new Date(y, m, 0))];
+    if (q === '30') return [ymd(new Date(y, m, t.getDate() - 29)), ymd(t)];
+    if (q === 'year') return [ymd(new Date(y, 0, 1)), ymd(t)];
+    return ['2000-01-01', ymd(t)];
+  }
+  function renderReportForm() {
+    segment($('rKind'), [KINDS.stock, KINDS.expenses], KINDS[S.rKind], function (v) {
+      S.rKind = v === KINDS.expenses ? 'expenses' : 'stock'; renderReportForm(); runReport();
+    });
+    var cur = $('rBrand').dataset.set ? $('rBrand').value : S.brand;
+    var brands = S.data.brands;
+    $('rBrand').innerHTML = '<option value="">All brands</option>' + options(brands, '');
+    $('rBrand').value = cur && brands.indexOf(cur) >= 0 ? cur : '';
+    if (!$('rFrom').value) { var r = quickRange('month'); $('rFrom').value = r[0]; $('rTo').value = r[1]; }
+  }
+  $('rBrand').addEventListener('change', function () { $('rBrand').dataset.set = '1'; });
+  $('rQuick').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var r = quickRange(b.dataset.q); $('rFrom').value = r[0]; $('rTo').value = r[1]; runReport();
+  });
+  $('rRun').addEventListener('click', runReport);
+  function runReport() {
+    var arg = { from: $('rFrom').value, to: $('rTo').value, brand: $('rBrand').value };
+    if (!arg.from || !arg.to) { toast('Choose a From and To date.', true); return; }
+    if (arg.from > arg.to) { toast('The From date must be on or before the To date.', true); return; }
+    $('rRun').disabled = true;
+    call(S.rKind === 'expenses' ? 'getExpenseReport' : 'getReport', arg, function (rep) {
+      $('rRun').disabled = false; S.report = rep; drawReport();
+    }, function () { $('rRun').disabled = false; });
+  }
+  function fmtDate(s) { var p = s.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); }
+  function repTitle(r) { return (r.kind === 'expenses' ? 'Expense report' : 'Stock & Sales report'); }
+  function repSub(r) { return (r.brand || 'All brands') + ' · ' + (r.from === '2000-01-01' ? 'All time to ' + fmtDate(r.to) : fmtDate(r.from) + ' – ' + fmtDate(r.to)); }
+  function stat(label, value, sub, isText) { return '<div class="stat"><div class="label">' + esc(label) + '</div><div class="value' + (isText ? ' text' : '') + '">' + esc(value) + '</div>' + (sub ? '<div class="sub">' + esc(sub) + '</div>' : '') + '</div>'; }
+  function breakdown(parts) {
+    var t = parts.filter(function (p) { return p[0]; }).map(function (p) { return p[0] + ' ' + p[1]; });
+    return t.length > 1 || (t.length === 1 && parts[0][0] === 0) ? '<div class="muted small">' + esc(t.join(' · ')) + '</div>' : '';
+  }
+  function drawReport() {
+    var r = S.report, out = '';
+    $('rCsv').disabled = $('rPrint').disabled = !r;
+    if (!r) { $('rOut').innerHTML = ''; return; }
+    var head = '<div class="rep-head"><h2>' + esc(repTitle(r)) + '</h2><div class="muted">' + esc(repSub(r)) + '</div></div>';
+    var all = !r.brand;
+    if (r.kind === 'stock') {
+      var T = r.totals, past = r.to < r.today;
+      out += '<div class="card">' + head + '<div class="stats" style="margin-bottom:0">' +
+        stat('Total sales', money(T.sales), T.salesCount + (T.salesCount === 1 ? ' sale' : ' sales')) +
+        stat('Quantity sold', int(T.qtySold), T.qtySold ? 'avg ' + money(T.avgPrice) + ' each' : '') +
+        stat('Stock in', int(T.unitsIn), 'units') +
+        stat('Stock out', int(T.unitsOut), T.outConsignment + ' consigned · ' + T.outFreebie + ' free') +
+        stat(past ? 'Stock at ' + fmtDate(r.to) : 'Available inventory', int(T.closing), past ? int(T.availableNow) + ' available now' : 'units on hand') +
+        '</div></div>';
+      out += '<div class="card"><h2>By product</h2><div class="scroll"><table id="repTable"><thead><tr><th>Product</th>' +
+        '<th class="num">Opening</th><th class="num">In</th><th class="num">Out</th><th class="num">' + (past ? 'Closing' : 'Available') + '</th>' +
+        (past ? '<th class="num">Now</th>' : '') + '<th class="num">Qty sold</th><th class="num">Sales</th></tr></thead><tbody>';
+      if (!r.rows.length) out += '<tr><td colspan="' + (past ? 8 : 7) + '" class="empty">No stock or sales in this period.</td></tr>';
+      r.rows.forEach(function (x) {
+        out += '<tr><td><strong>' + esc(x.name) + '</strong><div class="muted small">' + esc(x.sku) + (all ? ' <span class="tag brand">' + esc(x.brand) + '</span>' : '') + '</div></td>' +
+          '<td class="num">' + int(x.opening) + '</td>' +
+          '<td class="num">' + int(x.unitsIn) + breakdown([[x.inRestock, 'restock'], [x.inReturn, 'return'], [x.inAdjust, 'adj.']]) + '</td>' +
+          '<td class="num">' + int(x.unitsOut) + breakdown([[x.outSale, 'sold'], [x.outConsignment, 'consigned'], [x.outFreebie, 'free'], [x.outAdjust, 'adj.']]) + '</td>' +
+          '<td class="num"><strong>' + int(x.closing) + '</strong></td>' + (past ? '<td class="num">' + int(x.availableNow) + '</td>' : '') +
+          '<td class="num">' + int(x.qtySold) + '</td><td class="num">' + money(x.sales) + '</td></tr>';
+      });
+      out += '</tbody>' + (r.rows.length ? '<tfoot><tr><td>Total</td><td class="num">' + int(T.opening) + '</td><td class="num">' + int(T.unitsIn) + '</td><td class="num">' + int(T.unitsOut) +
+        '</td><td class="num">' + int(T.closing) + '</td>' + (past ? '<td class="num">' + int(T.availableNow) + '</td>' : '') +
+        '<td class="num">' + int(T.qtySold) + '</td><td class="num">' + money(T.sales) + '</td></tr></tfoot>' : '') + '</table></div></div>';
+      if (all && r.byBrand.length > 1) {
+        out += '<div class="card"><h2>By brand</h2><div class="scroll"><table><thead><tr><th>Brand</th><th class="num">In</th><th class="num">Out</th><th class="num">' + (past ? 'Closing' : 'Available') + '</th><th class="num">Qty sold</th><th class="num">Sales</th></tr></thead><tbody>' +
+          r.byBrand.map(function (b) { return '<tr><td>' + esc(b.brand) + '</td><td class="num">' + int(b.unitsIn) + '</td><td class="num">' + int(b.unitsOut) + '</td><td class="num">' + int(b.closing) + '</td><td class="num">' + int(b.qtySold) + '</td><td class="num">' + money(b.sales) + '</td></tr>'; }).join('') +
+          '</tbody></table></div></div>';
+      }
+      if (r.byDay.length) {
+        out += '<div class="card"><h2>Sales by day</h2><div class="scroll"><table><thead><tr><th>Date</th><th class="num">Sales</th><th class="num">Qty</th><th class="num">Amount</th></tr></thead><tbody>' +
+          r.byDay.map(function (d) { return '<tr><td>' + esc(fmtDate(d.date)) + '</td><td class="num">' + d.salesCount + '</td><td class="num">' + int(d.qtySold) + '</td><td class="num">' + money(d.sales) + '</td></tr>'; }).join('') +
+          '</tbody></table></div></div>';
+      }
+    } else {
+      out += '<div class="card">' + head + '<div class="stats" style="margin-bottom:0">' +
+        stat('Total expenses', money(r.total), r.count + (r.count === 1 ? ' expense' : ' expenses')) +
+        stat('Biggest category', r.topCategory || '–', r.byCategory.length ? money(r.byCategory[0].amount) : '', true) +
+        stat('Sales in this period', money(r.sales), '') +
+        stat('Sales − expenses', money(r.net), 'rough profit, before cost of goods') +
+        '</div></div>';
+      out += '<div class="card"><h2>By category</h2><div class="scroll"><table id="repCat"><thead><tr><th>Category</th><th class="num">Count</th><th class="num">Amount</th><th class="num">%</th><th class="bar-cell"></th></tr></thead><tbody>' +
+        (r.byCategory.length ? r.byCategory.map(function (c) {
+          return '<tr><td>' + esc(c.category) + '</td><td class="num">' + c.count + '</td><td class="num">' + money(c.amount) + '</td><td class="num">' + c.pct + '%</td><td class="bar-cell"><div class="bar" style="width:' + c.pct + '%"></div></td></tr>';
+        }).join('') : '<tr><td colspan="5" class="empty">No expenses in this period.</td></tr>') +
+        '</tbody>' + (r.byCategory.length ? '<tfoot><tr><td>Total</td><td class="num">' + r.count + '</td><td class="num">' + money(r.total) + '</td><td class="num">100%</td><td></td></tr></tfoot>' : '') + '</table></div></div>';
+      if (all && r.byBrand.length > 1) {
+        out += '<div class="card"><h2>By brand</h2><table><thead><tr><th>Brand</th><th class="num">Count</th><th class="num">Amount</th><th class="num">%</th></tr></thead><tbody>' +
+          r.byBrand.map(function (b) { return '<tr><td>' + esc(b.brand) + '</td><td class="num">' + b.count + '</td><td class="num">' + money(b.amount) + '</td><td class="num">' + b.pct + '%</td></tr>'; }).join('') +
+          '</tbody></table></div>';
+      }
+      if (r.rows.length) {
+        out += '<div class="card"><h2>All expenses</h2><div class="scroll"><table id="repExp"><thead><tr><th>Date</th>' + (all ? '<th>Brand</th>' : '') + '<th>Category</th><th>Paid to / description</th><th class="num">Amount</th><th class="no-print"></th></tr></thead><tbody>' +
+          r.rows.map(function (x) {
+            return '<tr><td style="white-space:nowrap">' + esc(x.date) + '</td>' + (all ? '<td>' + esc(x.brand) + '</td>' : '') + '<td>' + esc(x.category) + '</td>' +
+              '<td>' + esc(x.vendor) + (x.vendor && x.description ? ' – ' : '') + '<span class="muted">' + esc(x.description) + '</span></td><td class="num">' + money(x.amount) + '</td>' +
+              '<td class="no-print">' + (x.hasReceipt ? '<button class="sm icon-btn" data-rcpt="' + esc(x.id) + '" title="View receipt" aria-label="View receipt">📷</button>' : '') + '</td></tr>';
+          }).join('') + '</tbody></table></div></div>';
+      }
+    }
+    $('rOut').innerHTML = out;
+  }
+  $('rOut').addEventListener('click', function (e) { var b = e.target.closest('button[data-rcpt]'); if (b) viewReceipt(b.dataset.rcpt); });
+
+  function csvCell(v) {
+    if (typeof v === 'number') return String(v);
+    var s = String(v == null ? '' : v);
+    if (/^[=+\-@]/.test(s)) s = "'" + s; // stop spreadsheets treating text as a formula
+    return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  function reportCsv(r) {
+    var rows = [[repTitle(r)], [repSub(r)], []];
+    if (r.kind === 'stock') {
+      rows.push(['Brand', 'SKU', 'Product', 'Opening stock', 'In: restock', 'In: return', 'In: adjustment', 'Total in',
+        'Out: sale', 'Out: consignment', 'Out: freebie', 'Out: adjustment', 'Total out', 'Closing stock', 'Available now', 'Qty sold', 'Sales', 'Avg price']);
+      r.rows.concat([Object.assign({ brand: 'TOTAL', sku: '', name: '' }, r.totals)]).forEach(function (x) {
+        rows.push([x.brand, x.sku, x.name, x.opening, x.inRestock, x.inReturn, x.inAdjust, x.unitsIn, x.outSale, x.outConsignment, x.outFreebie, x.outAdjust,
+          x.unitsOut, x.closing, x.availableNow, x.qtySold, x.sales, x.avgPrice]);
+      });
+      if (r.byDay.length) {
+        rows.push([], ['Sales by day'], ['Date', 'Sales', 'Qty sold', 'Amount']);
+        r.byDay.forEach(function (d) { rows.push([d.date, d.salesCount, d.qtySold, d.sales]); });
+      }
+    } else {
+      rows.push(['Total expenses', r.total], ['Sales in period', r.sales], ['Sales − expenses (before cost of goods)', r.net], []);
+      rows.push(['Category', 'Count', 'Amount', '%']);
+      r.byCategory.forEach(function (c) { rows.push([c.category, c.count, c.amount, c.pct]); });
+      rows.push([], ['Date', 'Brand', 'Category', 'Paid to', 'Description', 'Amount', 'Receipt']);
+      r.rows.forEach(function (x) { rows.push([x.date, x.brand, x.category, x.vendor, x.description, x.amount, x.link]); });
+    }
+    return rows.map(function (row) { return row.map(csvCell).join(','); }).join('\r\n');
+  }
+  $('rCsv').addEventListener('click', function () {
+    var r = S.report; if (!r) return;
+    var name = (r.kind === 'stock' ? 'stock-sales' : 'expenses') + '_' + (r.brand || 'all-brands').replace(/[^\w-]+/g, '-') + '_' + r.from + '_to_' + r.to + '.csv';
+    var url = URL.createObjectURL(new Blob(['﻿' + reportCsv(r)], { type: 'text/csv;charset=utf-8' }));
+    var a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 1000);
+  });
+  $('rPrint').addEventListener('click', function () { window.print(); });
 
   /* ---------- passcode ---------- */
   function savePin(p) { S.pin = p; try { if (p) localStorage.setItem('pbPin', p); else localStorage.removeItem('pbPin'); } catch (e) {} }
@@ -762,7 +1225,7 @@
   });
   $('lockBtn').addEventListener('click', function () {
     if (!confirm('Lock the app on this device? You will need the passcode to open it again.')) return;
-    savePin(''); S.data = null; showLock('');
+    savePin(''); S.data = null; S.report = null; $('rOut').innerHTML = ''; S.exp.cache = {}; showLock('');
   });
 
   /* ---------- light / dark mode ---------- */
@@ -787,14 +1250,3 @@
 </script>
 </body>
 </html>
-
-
-   
-    
-     
-
-
-  
- 
-
-
