@@ -872,8 +872,9 @@
       if (!$('eCat').value || cats.indexOf($('eCat').value) < 0) $('eCat').innerHTML = '<option value="">Choose…</option>' + options(cats, '');
       if (!$('eDate').value) $('eDate').value = S.data.today;
     }
-    var fc = $('efCat').value;
-    $('efCat').innerHTML = '<option value="">All categories</option>' + options(cats, fc);
+    var fc = $('efCat').value, allCats = cats.slice();
+    (S.data.expenses || []).forEach(function (x) { if (x.category && allCats.indexOf(x.category) < 0) allCats.push(x.category); });
+    $('efCat').innerHTML = '<option value="">All categories</option>' + options(allCats, fc);
     var vendors = {}; (S.data.expenses || []).forEach(function (x) { if (x.vendor) vendors[x.vendor] = 1; });
     $('vendorList').innerHTML = Object.keys(vendors).sort().map(function (v) { return '<option value="' + esc(v) + '">'; }).join('');
     $('expBrand').textContent = S.brand ? '· ' + S.brand : '· all brands';
@@ -981,7 +982,9 @@
     if (b.dataset.eedit) {
       S.exp.editing = x.id; S.exp.photo = null; S.exp.remove = false;
       $('eDate').value = x.date; $('eBrand').innerHTML = options(S.data.brands, x.brand);
-      $('eCat').innerHTML = options(S.data.expenseCategories, x.category);
+      var ecats = S.data.expenseCategories.slice();
+      if (ecats.indexOf(x.category) < 0) ecats.push(x.category); // a category no longer in the list
+      $('eCat').innerHTML = options(ecats, x.category);
       $('eAmount').value = x.amount; $('eVendor').value = x.vendor; $('eDesc').value = x.description;
       $('expTitle').textContent = 'Edit expense'; $('eSubmit').textContent = 'Save changes'; $('eCancel').style.display = '';
       drawReceiptBox(); window.scrollTo(0, 0); $('eAmount').focus();
