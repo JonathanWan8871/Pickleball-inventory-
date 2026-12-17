@@ -226,6 +226,13 @@
 </header>
 
 <main>
+  <div class="card" id="oldServer" style="display:none;border-color:var(--warn);background:var(--warn-soft)">
+    <strong>Your Google Sheet is still running the old app code.</strong>
+    <div class="small" style="margin-top:6px">Expenses, receipt photos and reports won't work until it's updated:
+      open the Sheet › <b>Extensions › Apps Script</b>, paste the new <b>Code.gs</b> over the old one and save, then
+      <b>Deploy › Manage deployments › ✏️ › Version: New version › Deploy</b>.
+      If you did that already, the app may be saved with an older link: tap 🔒, paste the <b>Web app URL</b> from Manage deployments, and unlock.</div>
+  </div>
   <!-- INVENTORY -->
   <section id="inventory" class="active">
     <div class="stats" id="stats"></div>
@@ -511,7 +518,12 @@
       onErr(new Error('Can\'t reach your Google Sheet. Check your internet connection. If this keeps happening, check that the Apps Script deployment has "Who has access: Anyone".'));
     });
   }
-  function load(data) { S.data = data; renderAll(); }
+  var NEED_SERVER = 3; // matches APP_VERSION in Code.gs
+  function load(data) {
+    S.data = data;
+    $('oldServer').style.display = (data.version || 0) < NEED_SERVER ? '' : 'none';
+    renderAll();
+  }
 
   /* ---------- toast ---------- */
   var toastTimer;
@@ -869,7 +881,7 @@
     var cats = S.data.expenseCategories || [];
     if (!S.exp.editing) {
       $('eBrand').innerHTML = options(S.data.brands, S.brand || ($('eBrand').value && S.data.brands.indexOf($('eBrand').value) >= 0 ? $('eBrand').value : S.data.brands[0]));
-      if (!$('eCat').value || cats.indexOf($('eCat').value) < 0) $('eCat').innerHTML = '<option value="">Choose…</option>' + options(cats, '');
+      if (!$('eCat').value || cats.indexOf($('eCat').value) < 0) $('eCat').innerHTML = '<option value="">' + (cats.length ? 'Choose…' : 'No categories: update Code.gs (see the note above)') + '</option>' + options(cats, '');
       if (!$('eDate').value) $('eDate').value = S.data.today;
     }
     var fc = $('efCat').value, allCats = cats.slice();
